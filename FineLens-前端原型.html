@@ -1,0 +1,729 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微辨 FineLens · 花卉识别原型</title>
+<style>
+:root{color-scheme:light;--ink:#172e25;--muted:#4d6459;--green:#174c3a;--line:#d6e0d5;--paper:#f5f7ef;--mint:#e3eddf;--white:#fff;--ochre:#ffdc93}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif}
+[hidden]{display:none!important}
+header{background:#14362a;color:#fff}
+.shell{max-width:1200px;margin:auto;padding-inline:32px}
+.top{min-height:66px;display:flex;justify-content:space-between;align-items:center;gap:18px}
+.brand{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:700}
+.mark{display:grid;place-items:center;width:32px;height:32px;border:1px solid #aac6b0;border-radius:50%;color:#e6f0da}
+.mode{font-size:14px;border:1px solid #86a994;padding:4px 11px;border-radius:99px}
+main{padding-block:28px 34px}
+.hero{background:#e6eddf;border:1px solid #dbe6d8;border-radius:22px;padding:26px 34px;margin-bottom:20px}
+.hero h1{font-family:"Songti SC","SimSun",serif;font-size:clamp(36px,5vw,62px);line-height:1.12;margin:4px 0 8px;letter-spacing:.04em}
+.hero p{margin:0;color:#405e50}.hero .caption{font-size:14px;color:#2f5947;letter-spacing:.16em;font-weight:bold}
+.workspace{display:grid;grid-template-columns:1fr .92fr;gap:18px;align-items:stretch}
+.panel{min-width:0;background:var(--white);border:1px solid var(--line);border-radius:20px;padding:22px}
+.panel-head,.toolbar,.action,.metric,.candidate-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h2,h3,p{margin:0}
+h2{font-size:20px}.small{font-size:14px;color:var(--muted)}
+.toolbar{justify-content:flex-start;flex-wrap:wrap;margin:13px 0}
+button,select{font:inherit;color:inherit;border:1px solid #b8cbbf;background:#fff;border-radius:9px;padding:7px 12px;min-height:40px}
+button{cursor:pointer;font-weight:650}
+button:hover:enabled{background:var(--mint)}
+:focus-visible{outline:3px solid #b56515;outline-offset:3px}
+button:disabled{cursor:default;opacity:.52}
+.primary{background:var(--green);border-color:var(--green);color:#fff;flex:1}
+.primary:hover:enabled{background:#28664e}
+.preview{display:grid;position:relative;place-items:center;background:#edf2e9;border:1px dashed #a6bbab;border-radius:13px;overflow:hidden;height:228px;text-align:center}
+.preview.drag{border:2px solid #225c44;background:#d4e9d5}
+.preview img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;background:#e5eade}
+.empty-icon{display:block;font-size:32px;line-height:1;color:var(--green);margin-bottom:9px}
+.filename{min-height:27px;margin:5px 0 1px;overflow-wrap:anywhere}
+label.field{display:grid;gap:3px;flex:1;min-width:0;font-size:14px;font-weight:650}
+select{min-width:0;width:100%;appearance:none;padding-right:30px;background:linear-gradient(45deg,transparent 52%,#406153 53%) right 15px center/6px 6px no-repeat,linear-gradient(135deg,#406153 51%,transparent 52%) right 9px center/6px 6px no-repeat,#fff}
+.action{align-items:end;margin-top:4px}.action .k{flex:0 0 93px}
+.error{color:#9b2822;margin-top:8px;font-size:14px}
+.output{display:flex;flex-direction:column}
+.output .hint{margin-top:10px}
+.waiting{min-height:280px;flex:1;display:grid;place-items:center;text-align:center;background:#f7f9f4;border-radius:13px;margin-top:14px;padding:20px;color:var(--muted)}
+.waiting strong{color:var(--ink);display:block;font-size:19px;margin-bottom:5px}
+.metric{background:#e6f0e6;border-radius:13px;margin-top:15px;padding:14px 16px}
+.metric h3{font-size:24px}.metric strong{font-size:28px;font-variant-numeric:tabular-nums;color:var(--green)}
+.details{margin-top:9px;overflow-wrap:anywhere}
+.candidates{padding:0;list-style:none;margin:12px 0 0;display:grid;gap:9px}
+.candidate-title{font-size:14px}.bar{height:6px;background:#edf1ec;border-radius:6px;margin-top:4px;overflow:hidden}.bar span{display:block;height:100%;min-width:2px;background:#377b5b;border-radius:6px}
+footer{margin-top:16px;color:var(--muted);font-size:14px}
+@media(max-width:770px){.workspace{grid-template-columns:1fr}.shell{padding-inline:16px}.hero{padding:22px}.waiting{min-height:155px}}
+@media(max-width:440px){.panel{padding:15px}.action{flex-wrap:wrap}.action .primary{flex-basis:100%}.metric h3{font-size:20px}}
+
+.nav{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.nav a{padding:7px 14px;border:1px solid var(--line);border-radius:9px;color:var(--green);text-decoration:none;background:#fff}
+.nav a[aria-current]{background:var(--green);border-color:var(--green);color:white}
+.catalog,.dashboard{scroll-margin-top:12px}
+.catalog:not([hidden]),.dashboard:not([hidden]){display:block}
+.model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:16px}
+.model-card{display:grid;gap:9px;align-content:start}
+.model-card h2{overflow-wrap:anywhere}
+.model-card dl{display:grid;grid-template-columns:1fr 1fr;gap:7px 10px;margin:0}
+.model-card dl div{background:#f2f6ef;padding:5px 8px;border-radius:7px}
+.model-card dt{font-size:14px;color:var(--muted)}
+.model-card dd{margin:0;font-weight:700}
+.pick{display:flex;align-items:center;gap:9px;min-height:35px}
+.pick input{width:18px;height:18px;accent-color:var(--green)}
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:14px;margin:14px 0}
+.chart-row{margin-top:12px}
+.chart-row strong{white-space:nowrap}
+.table-scroll{overflow-x:auto}
+.compare-table{border-collapse:collapse;width:100%;min-width:480px;text-align:left;margin-top:10px}
+.compare-table th,.compare-table td{padding:9px 12px;border-bottom:1px solid var(--line)}
+.compare-table thead{background:#e9f0e4}
+.prototype-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}.prototype-columns>*{min-width:0}#extended form{display:grid;gap:10px;max-width:440px}#extended input:not([type=checkbox]),#extended textarea{font:inherit;max-width:100%;padding:8px;border:1px solid #a6bbab;border-radius:8px}#extended label{display:grid;gap:4px}.detail-image{position:relative;display:grid;place-items:center;background:#e5eade;margin:12px 0;border-radius:12px;overflow:hidden}.detail-image img{width:100%;display:block}.detail-image b{position:absolute;inset:0;background:radial-gradient(ellipse at center,#ff302eb0 0, #ffb63190 18%, #428ee064 42%,transparent 64%);pointer-events:none}#extended-status{margin-top:12px}.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.prototype-search{margin:10px 0}.prototype-columns progress{width:100%}
+:root{--ink:#1b3028;--muted:#52695e;--green:#24644d;--paper:#f3f6f2;--line:#dbe6df;--mint:#e9f2eb}
+body{font-family:"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;min-height:100vh}
+a{color:#24644d;text-underline-offset:3px}
+.gate{display:grid;grid-template-columns:1.15fr 1fr;min-height:100vh;min-height:100dvh}
+.gate-art{isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;min-height:580px;padding:clamp(30px,6vw,84px);color:#fff;background:#12392b}
+.gate-flower{position:absolute;z-index:-2;width:100%;height:100%;inset:0;object-fit:cover;object-position:50% 46%;opacity:.85}
+.gate-art::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#0c2a20d9,transparent 38%,#102e2266 60%,#102e22 100%)}
+.gate-brand,.side-brand{display:flex;align-items:center;gap:13px}
+.brand-icon{display:grid;place-items:center;background:#dceee0;color:#1a513c;width:40px;height:40px;border-radius:12px;font-size:24px;flex:none}
+.gate-brand>span:last-child{font-size:24px;font-weight:760;letter-spacing:.01em}
+.gate-brand small{display:inline-block;margin-left:6px;font-size:14px;font-weight:500}
+.gate-copy p{margin:0 0 10px;color:#d4eadc}
+.gate-copy strong{font-size:clamp(37px,5vw,72px);line-height:1.14;letter-spacing:.02em}
+.gate-access{display:grid;place-items:center;padding:38px 30px;background:#f9fbf8}
+.gate-form{width:min(100%,385px);display:grid;gap:13px}
+.gate-form h1{font-size:38px;line-height:1.16;margin:0;letter-spacing:-.02em}
+.gate-form p{color:var(--muted)}
+.gate-form label{margin-top:15px;font-size:14px;font-weight:700}
+.gate-form select,.gate-form button{height:48px}
+.gate-note{margin-top:4px}
+.app-layout{min-height:100vh;display:grid;grid-template-columns:232px minmax(0,1fr)}
+.sidebar{color:#eaf1ec;background:#152e27;position:sticky;top:0;height:100vh;height:100dvh;padding:25px 16px 15px;display:flex;flex-direction:column;overflow:auto}
+.side-brand{padding:0 5px 18px}.side-brand strong{display:block;font-size:21px;line-height:1.15}.side-brand small{display:block;font-size:12px;color:#aac3b7;margin-top:3px}
+.sidebar .nav{display:grid;gap:4px;margin:0}.sidebar .nav p{font-size:12px;color:#a3bdb0;margin:17px 0 4px 10px;letter-spacing:.08em}
+.sidebar .nav a{display:flex;align-items:center;gap:11px;color:#ccddd3;background:transparent;border:0;border-radius:8px;padding:8px 11px;font-size:15px;min-height:39px}
+.sidebar .nav a span{color:#a5c6b3;width:22px;text-align:center;font-size:16px}
+.sidebar .nav a:hover,.sidebar .nav a[aria-current]{background:#294c40;color:#fff}
+.sidebar .nav a[aria-current]{box-shadow:inset 3px 0 #a5d8b5;font-weight:700}
+.side-foot{margin-top:auto;padding:16px 9px 2px;color:#c1d6c8;font-size:13px}.side-foot span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#8ad0a4;margin-right:8px}
+.app-top{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;min-height:66px;padding:8px 26px;gap:10px;background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+.crumb,.top-tools{display:flex;align-items:center;gap:13px;white-space:nowrap;font-size:14px}
+.crumb-root,.top-tools time{color:var(--muted)}.profile-display{color:var(--green);font-weight:700}
+.top-tools button,.top-tools summary,#menu-toggle{min-height:34px;padding:5px 9px;font-size:14px}
+.inbox summary{cursor:pointer;list-style:none;border:1px solid var(--line);border-radius:8px;background:#fff}.inbox summary::-webkit-details-marker{display:none}
+.unread{border-radius:99px;background:#dbece0;color:#24513f;font-weight:700;font-size:12px;padding:2px 6px}
+.inbox>section{position:absolute;right:26px;top:58px;padding:16px;width:min(340px,calc(100vw - 22px));background:#fff;border:1px solid var(--line);border-radius:13px;box-shadow:0 12px 32px #17302326;white-space:normal}
+.inbox h2{font-size:17px}.inbox ul{list-style:none;margin:8px 0;padding:0}.inbox li{border-top:1px solid var(--line);padding:8px 0}
+#menu-toggle{display:none}
+.app-stage .shell{max-width:1480px;margin:0 auto;padding:24px 26px 36px}
+.app-stage .hero{padding:20px 24px;border-radius:14px;background:#eef4ee;margin:0 0 18px}
+.app-stage .hero h1{font-weight:750;font-family:inherit;font-size:clamp(27px,3vw,40px);letter-spacing:0;line-height:1.15;margin:0 0 8px}
+.app-stage .panel{border-radius:14px}
+.recognition-hero{position:relative;overflow:hidden;isolation:isolate;display:grid;align-content:center;min-height:130px}
+.recognition-hero img{position:absolute;z-index:-2;right:0;inset-block:0;width:48%;height:100%;object-fit:cover;object-position:center 40%}
+.recognition-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#eef4ee 52%,#eef4ee00 80%)}
+@media(max-width:1080px){.app-layout{grid-template-columns:194px minmax(0,1fr)}.workspace{grid-template-columns:1fr}.app-top,.app-stage .shell{padding-inline:18px}}
+@media(max-width:750px){.gate{grid-template-columns:1fr}.gate-art{min-height:230px;padding:22px 25px}.gate-copy strong{font-size:32px}.gate-copy strong br{display:none}.gate-access{padding:35px 24px 45px}.gate-form h1{font-size:30px}.app-layout{display:block}.sidebar{display:none;position:fixed;z-index:3;top:59px;bottom:0;left:0;height:auto;width:min(250px,80vw);box-shadow:5px 0 25px #102e2255}.sidebar[data-open]{display:flex}.app-top{min-height:59px;padding:8px 12px}.app-stage .shell{padding:16px 12px 24px}#menu-toggle{display:inline-block}.crumb,.top-tools{gap:6px}.crumb-root,.top-tools time,.profile-display{display:none}.recognition-hero img{opacity:.48}.inbox>section{right:11px}}
+.action .field:first-child{flex:1.3}.action .primary{flex:.9;white-space:nowrap}.recognition-hero h1:focus{outline:none}@media(max-width:440px){.action .primary{flex-basis:100%}}</style>
+</head>
+<body>
+
+<section id="gate" class="gate" aria-labelledby="gate-heading">
+  <div class="gate-art">
+    <div class="gate-brand"><span class="brand-icon" aria-hidden="true">✿</span><span>FineLens <small>微辨</small></span></div>
+    <img id="gate-flower" alt="" class="gate-flower">
+    <div class="gate-copy"><p>花卉识别与模型评测平台</p><strong>从花卉识别<br>到模型选型</strong></div>
+  </div>
+  <div class="gate-access">
+    <form id="session-form" class="gate-form">
+      <h1 id="gate-heading">登录工作台</h1>
+      <p>选择演示身份，进入对应的工作空间。</p>
+      <label for="profile">演示身份</label>
+      <select id="profile"><option value="admin">管理员 · 完整课堂演示</option><option value="user">普通用户 · 识别与浏览</option><option value="expert">领域专家 · 识别与反馈审核</option></select>
+      <button class="primary" type="submit">进入工作台</button>
+      <p class="small gate-note">离线原型使用预置演示身份，无需输入真实账号。</p>
+    </form>
+  </div>
+</section>
+<div id="app" class="app-layout" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="side-brand"><span class="brand-icon" aria-hidden="true">✿</span><div><strong>FineLens</strong><small>微辨花卉识别</small></div></div>
+    <nav class="nav" aria-label="工作台导航">
+      <p>识别工作台</p>
+      <a href="#recognition"><span aria-hidden="true">⌾</span>单图识别</a>
+      <a href="#detail"><span aria-hidden="true">▤</span>结果详情</a>
+      <a href="#history"><span aria-hidden="true">◷</span>历史记录</a>
+      <a href="#batch"><span aria-hidden="true">▱</span>批量识别</a>
+      <p>模型与数据</p>
+      <a href="#catalog"><span aria-hidden="true">▦</span>模型广场</a>
+      <a href="#dashboard"><span aria-hidden="true">▥</span>对比看板</a>
+      <a href="#dataset"><span aria-hidden="true">◇</span>数据集</a>
+      <p data-roles="expert admin">运营管理</p>
+      <a href="#review" data-roles="expert admin"><span aria-hidden="true">✓</span>反馈审核</a>
+      <a href="#admin" data-roles="admin"><span aria-hidden="true">⚙</span>管理后台</a>
+    </nav>
+    <div class="side-foot"><span aria-hidden="true"></span>离线演示环境</div>
+  </aside>
+  <div class="app-stage">
+    <header class="app-top">
+      <div class="crumb"><button id="menu-toggle" type="button" aria-expanded="false" aria-controls="sidebar">菜单</button><span class="crumb-root">工作台</span><span class="crumb-root" aria-hidden="true">/</span><strong id="current-page"></strong></div>
+      <div class="top-tools">
+        <time id="today"></time>
+        <details id="inbox" class="inbox">
+          <summary>消息 <span id="message-count" class="unread" hidden></span></summary>
+          <section aria-label="消息通知"><h2>消息通知</h2><ul id="message-list"></ul><button id="mark-read" type="button">全部标为已读</button></section>
+        </details>
+        <span id="active-profile" class="profile-display"></span>
+        <button id="sign-out" type="button">退出登录</button>
+      </div>
+    </header>
+    <main class="shell">
+  <div id="recognition" data-view>
+  <section class="hero recognition-hero">
+    <div><h1 id="recognition-heading" tabindex="-1">花卉细粒度识别</h1><p>上传花卉图片，查看候选类别和模型置信度。</p></div>
+    <img id="recognition-art" alt="">
+  </section>
+  <div class="workspace">
+    <section class="panel" aria-labelledby="input-title">
+      <div class="panel-head"><h2 id="input-title">输入图像</h2><span class="small">JPG / PNG / WebP · 20 MB</span></div>
+      <input id="file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <div class="toolbar">
+        <button id="upload" type="button">选择图片</button>
+        <button id="sample" type="button">使用花卉样例</button>
+        <button id="camera" type="button">拍摄入口</button><button id="clear" type="button" disabled>清空</button>
+      </div>
+      <div id="drop" class="preview">
+        <div id="placeholder"><span class="empty-icon" aria-hidden="true">＋</span><strong>把图片拖到这里</strong><p class="small">也可以选择本地图片或内置样例</p></div>
+        <img id="preview" alt="" hidden>
+      </div>
+      <p class="filename small" id="filename" aria-live="polite">尚未选择图片</p>
+      <div class="action">
+        <label class="field">识别模型
+          <select id="model"><option>MobileNetV3-Large</option><option>ResNet-50</option><option>Swin-T</option></select>
+        </label>
+        <label class="field k">候选数
+          <select id="topk"><option value="3">Top-3</option><option value="5">Top-5</option></select>
+        </label>
+        <button id="predict" type="button" class="primary" disabled>开始模拟识别</button>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+    </section>
+    <section class="panel output" aria-labelledby="output-title">
+      <div class="panel-head"><h2 id="output-title">识别结果</h2><span class="small" id="status" role="status">等待输入</span></div>
+      <p class="small hint">结果由本地预设数据生成，与图片内容无关。</p>
+      <div class="waiting" id="waiting"><div><strong id="state-title">等待识别</strong><p id="state-note">选择图片后，点击「开始模拟识别」。</p></div></div>
+      <div id="result" hidden>
+        <div class="metric"><div><p class="small">首选候选 · 模拟</p><h3 id="best"></h3></div><strong id="score"></strong></div>
+        <p class="small details" id="details"></p><a href="#detail">查看结果详情</a>
+        <ol class="candidates" id="candidates" aria-label="候选类别与模拟置信度"></ol>
+      </div>
+    </section>
+  </div>
+  <footer>本地图片仅在当前页面预览，刷新后清除。</footer>
+  </div>
+  <section id="catalog" class="catalog" data-view hidden>
+    <div class="hero">
+      <h1>模型广场</h1>
+      <p>浏览规划中的八种模型，勾选最多三种加入对比。下方指标为模拟数据。</p>
+    </div>
+    <div class="panel-head"><p id="selected-count" class="small" role="status"></p><a href="#dashboard">查看对比看板</a></div>
+    <div id="model-grid" class="model-grid"></div>
+  </section>
+  <section id="dashboard" class="dashboard" data-view hidden>
+    <div class="hero">
+      <h1>模型对比看板</h1>
+      <p>从精度、延迟和体积三个维度比较所选模型。当前展示模拟数据。</p>
+    </div>
+    <div class="panel-head"><p class="small">延迟口径示例为 CPU 单图 P95。每幅图的横轴从零起算。</p><a href="#catalog">调整对比模型</a></div>
+    <div id="compare-content"></div>
+  </section>
+<section id="extended" hidden><div class="hero"><h1 id="extended-title"></h1><p id="extended-intro"></p></div><div id="extended-body"></div><p id="extended-status" class="small" role="status"></p></section></main></div></div>
+<script>
+const element = id => document.getElementById(id);
+const models = {
+  'MobileNetV3-Large': [88.4, 6.3, 2.1, 1.1, 0.7],
+  'ResNet-50': [91.2, 4.5, 1.7, 0.9, 0.5],
+  'Swin-T': [94.6, 2.6, 1.1, 0.6, 0.3]
+};
+const labels = ['花菱草', '虞美人', '金盏菊', '金鸡菊', '非洲菊'];
+const fileInput = element('file');
+const preview = element('preview');
+const model = element('model');
+const topk = element('topk');
+const predict = element('predict');
+let source = '';
+let objectUrl = '';
+let selection = 0;
+let pendingPrediction;
+let sampleUrl;
+
+function setState(status, title, note) {
+  element('status').textContent = status;
+  element('state-title').textContent = title;
+  element('state-note').textContent = note;
+  element('waiting').hidden = false;
+  element('result').hidden = true;
+}
+
+function resetResult() {
+  clearTimeout(pendingPrediction);
+  predict.disabled = !source;
+  predict.textContent = '开始模拟识别';
+  setState(source ? '等待识别' : '等待输入', '等待识别', '选择图片后，点击「开始模拟识别」。');
+}
+
+function showError(message = '') {
+  element('error').textContent = message;
+  element('error').hidden = !message;
+}
+
+function showImage(url, name, alt, local = false) {
+  if (objectUrl && !records.some(row => row.result?.image === objectUrl)) URL.revokeObjectURL(objectUrl);
+  objectUrl = local ? url : '';
+  source = url;
+  if (url) preview.src = url;
+  else preview.removeAttribute('src');
+  preview.alt = alt;
+  preview.hidden = !url;
+  element('placeholder').hidden = Boolean(url);
+  element('clear').disabled = !url;
+  element('filename').textContent = name || '尚未选择图片';
+  resetResult();
+}
+
+async function loadFile(file) {
+  const current = ++selection;
+  showError();
+  if (!/\.(jpe?g|png|webp)$/i.test(file.name) ||
+      (file.type && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+    showError('请选择 JPG、PNG 或 WebP 格式的图片。');
+    return;
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    showError('图片超过 20 MB，请选择体积更小的图片。');
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  image.src = url;
+  try {
+    await image.decode();
+  } catch {
+    URL.revokeObjectURL(url);
+    if (current === selection) showError('图片无法读取，请检查文件是否损坏。');
+    return;
+  }
+  if (current !== selection) {
+    URL.revokeObjectURL(url);
+    return;
+  }
+  showImage(url, file.name, '所选花卉图片预览', true);
+}
+
+function getSample() {
+  if (sampleUrl) return sampleUrl;
+  const canvas = document.createElement('canvas');
+  canvas.width = 800;
+  canvas.height = 440;
+  const ctx = canvas.getContext('2d');
+  const backdrop = ctx.createLinearGradient(0, 0, 800, 440);
+  backdrop.addColorStop(0, '#102f24');
+  backdrop.addColorStop(0.63, '#356144');
+  backdrop.addColorStop(1, '#777f48');
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(0, 0, 800, 440);
+  for (let i = 0; i < 38; i++) {
+    const x = (i * 173) % 800;
+    const y = (i * 127) % 440;
+    const radius = 16 + (i * 19) % 64;
+    const glow = ctx.createRadialGradient(x, y, 2, x, y, radius);
+    glow.addColorStop(0, i % 3 === 0 ? '#f5d1783b' : '#dce9a72b');
+    glow.addColorStop(1, '#ffffff00');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  ctx.lineCap = 'round';
+  for (const [x, y, scale, angle] of [[222,246,.38,-.32],[578,240,.45,.4],[405,186,.98,-.15]]) {
+    ctx.strokeStyle = '#9bad6b';
+    ctx.lineWidth = 6 * scale;
+    ctx.beginPath();
+    ctx.moveTo(x - 34, 470);
+    ctx.quadraticCurveTo(x + 19, y + 95, x, y);
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    for (let p = 0; p < 4; p++) {
+      ctx.save();
+      ctx.rotate(p * Math.PI / 2 + .24);
+      const petal = ctx.createLinearGradient(0, 10, 0, -133);
+      petal.addColorStop(0, '#bd4910');
+      petal.addColorStop(.56, '#f08b2a');
+      petal.addColorStop(1, '#ffcf69');
+      ctx.fillStyle = petal;
+      ctx.beginPath();
+      ctx.moveTo(0, 10);
+      ctx.bezierCurveTo(-25,-9,-93,-52,-78,-92);
+      ctx.bezierCurveTo(-70,-121,-25,-136,3,-122);
+      ctx.bezierCurveTo(47,-145,90,-112,78,-76);
+      ctx.bezierCurveTo(66,-42,24,0,0,10);
+      ctx.fill();
+      ctx.strokeStyle = '#ffdf914c';
+      ctx.lineWidth = 1.6;
+      for (let vein = -4; vein <= 4; vein++) {
+        ctx.beginPath();
+        ctx.moveTo(vein * 2, -7);
+        ctx.quadraticCurveTo(vein * 8, -56, vein * 14, -100 + Math.abs(vein) * 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.fillStyle = '#8a430f';
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI * 2);
+    ctx.fill();
+    for (let dot = 0; dot < 34; dot++) {
+      const angle = dot * 2.4;
+      const radius = Math.sqrt(dot) * 3.7;
+      ctx.fillStyle = dot % 3 ? '#f7b033' : '#ffdd76';
+      ctx.beginPath();
+      ctx.arc(Math.cos(angle) * radius, Math.sin(angle) * radius, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  sampleUrl = canvas.toDataURL('image/png');
+  return sampleUrl;
+}
+
+function showResult(modelName, count) {
+  const scores = models[modelName];
+  const percent = score => score.toFixed(1) + '%';
+  element('best').textContent = labels[0];
+  element('score').textContent = percent(scores[0]);
+  element('details').textContent = modelName + ' · Top-' + count + ' · 模拟置信度';
+  element('candidates').replaceChildren(...scores.slice(0, count).map((score, index) => {
+    const item = document.createElement('li');
+    const title = document.createElement('div');
+    title.className = 'candidate-title';
+    const name = document.createElement('span');
+    name.textContent = (index + 1) + '. ' + labels[index];
+    const value = document.createElement('strong');
+    value.textContent = percent(score);
+    title.append(name, value);
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = document.createElement('span');
+    fill.style.width = percent(score);
+    bar.append(fill);
+    item.append(title, bar);
+    return item;
+  }));
+  latestResult = {image:source, model:modelName, count, scores};
+  records.unshift({model:modelName, label:labels[0], preset:false, result:latestResult});
+  element('waiting').hidden = true;
+  element('result').hidden = false;
+  element('status').textContent = '模拟结果已生成';
+  addNotice('单图识别已完成 · ' + modelName);
+}
+
+element('upload').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) loadFile(fileInput.files[0]);
+  fileInput.value = '';
+});
+element('sample').addEventListener('click', () => {
+  selection++;
+  showError();
+  showImage(getSample(), '内置样例 · 花菱草示意图', '橙色花菱草的示意图');
+});
+element('clear').addEventListener('click', () => {
+  selection++;
+  showError();
+  showImage('', '', '');
+});
+const drop = element('drop');
+drop.addEventListener('dragover', event => {
+  event.preventDefault();
+  drop.classList.add('drag');
+});
+drop.addEventListener('dragleave', () => drop.classList.remove('drag'));
+drop.addEventListener('drop', event => {
+  event.preventDefault();
+  drop.classList.remove('drag');
+  const files = event.dataTransfer.files;
+  if (files.length === 1) loadFile(files[0]);
+  else if (files.length > 1) {
+    selection++;
+    showError('单图识别每次只接收一张图片。');
+  }
+});
+model.addEventListener('change', resetResult);
+topk.addEventListener('change', resetResult);
+predict.addEventListener('click', () => {
+  if (!source) return;
+  const modelName = model.value;
+  const count = Number(topk.value);
+  predict.disabled = true;
+  predict.textContent = '模拟识别中…';
+  setState('正在处理', '正在生成结果', '演示模式正在读取预设候选数据。');
+  pendingPrediction = setTimeout(() => {
+    showResult(modelName, count);
+    predict.disabled = false;
+    predict.textContent = '重新模拟识别';
+  }, 560);
+});
+
+const catalogModels = [
+  {name:'AlexNet', family:'经典 CNN', params:61, flops:0.72, top1:87.3, latency:42, size:233},
+  {name:'VGG-16-BN', family:'经典 CNN', params:138, flops:15.5, top1:94.1, latency:218, size:528},
+  {name:'Inception-v3', family:'经典 CNN', params:27, flops:5.7, top1:95.5, latency:102, size:104},
+  {name:'ResNet-50', family:'经典 CNN', params:25.6, flops:4.1, top1:96.2, latency:84, size:98},
+  {name:'MobileNetV3-Large', family:'轻量 CNN', params:5.4, flops:0.22, top1:95.7, latency:31, size:21},
+  {name:'ShuffleNetV2-x1.0', family:'轻量 CNN', params:2.3, flops:0.15, top1:94.8, latency:25, size:9},
+  {name:'ViT-B/16', family:'视觉 Transformer', params:86, flops:17.6, top1:98.2, latency:163, size:331},
+  {name:'Swin-T', family:'视觉 Transformer', params:28, flops:4.5, top1:98.4, latency:116, size:108}
+];
+const selectedModels = new Set(['ResNet-50','MobileNetV3-Large','Swin-T']);
+const measures = [
+  {key:'top1', label:'Top-1 准确率', unit:'%', direction:'越高越好', limit:100},
+  {key:'latency', label:'CPU 单图 P95', unit:' ms', direction:'越低越好', limit:250},
+  {key:'size', label:'模型体积', unit:' MB', direction:'越小越好', limit:550}
+];
+function renderCatalogSelection() {
+  element('selected-count').textContent = '已选 ' + selectedModels.size + ' / 3';
+  document.querySelectorAll('.pick input').forEach(input => {
+    input.checked = selectedModels.has(input.value);
+    input.disabled = !input.checked && selectedModels.size === 3;
+  });
+}
+element('model-grid').innerHTML = catalogModels.map(item => `
+  <article class="panel model-card">
+    <p class="small">${item.family}</p><h2>${item.name}</h2>
+    <dl>
+      <div><dt>Top-1 准确率</dt><dd>${item.top1}%</dd></div>
+      <div><dt>CPU 单图 P95</dt><dd>${item.latency} ms</dd></div>
+      <div><dt>参数量</dt><dd>${item.params} M</dd></div>
+      <div><dt>计算量</dt><dd>${item.flops} GFLOPs</dd></div>
+      <div><dt>模型体积</dt><dd>${item.size} MB</dd></div>
+    </dl>
+    <label class="pick"><input type="checkbox" value="${item.name}">加入对比<span hidden>${item.name}</span></label>
+  </article>`).join('');
+element('model-grid').addEventListener('change', event => {
+  const input = event.target;
+  if (input.checked) selectedModels.add(input.value);
+  else selectedModels.delete(input.value);
+  renderCatalogSelection();
+});
+function renderDashboard() {
+  const items = catalogModels.filter(item => selectedModels.has(item.name));
+  if (!items.length) {
+    element('compare-content').innerHTML = '<p class="panel" style="margin-top:14px">请在模型广场选择至少一个模型。</p>';
+    return;
+  }
+  const charts = measures.map(metric => `
+    <article class="panel"><h2>${metric.label}</h2>
+      <p class="small">${metric.direction} · 0 至 ${metric.limit}${metric.unit}</p>
+      ${items.map(item => `<div class="chart-row">
+        <div class="candidate-title"><span>${item.name}</span><strong>${item[metric.key]}${metric.unit}</strong></div>
+        <div class="bar" aria-hidden="true"><span style="width:${item[metric.key]/metric.limit*100}%"></span></div>
+      </div>`).join('')}
+    </article>`).join('');
+  element('compare-content').innerHTML = `<div class="chart-grid">${charts}</div>
+    <section class="panel"><h2>指标明细</h2><div class="table-scroll" tabindex="0" role="region" aria-label="可横向滚动的模型指标表">
+      <table class="compare-table"><thead><tr><th scope="col">模型</th><th scope="col">Top-1</th><th scope="col">P95</th><th scope="col">体积</th><th scope="col">参数量</th><th scope="col">计算量</th></tr></thead>
+      <tbody>${items.map(item => `<tr><th scope="row">${item.name}</th><td>${item.top1}%</td><td>${item.latency} ms</td><td>${item.size} MB</td><td>${item.params} M</td><td>${item.flops} GFLOPs</td></tr>`).join('')}</tbody></table>
+    </div></section>`;
+}
+function showView() {
+  element('gate').hidden = Boolean(profile);
+  element('app').hidden = !profile;
+  if (!profile) return;
+  const links = [...document.querySelectorAll('.nav a')];
+  const link = links.find(item => !item.hidden && item.hash === location.hash) || links[0];
+  const view = link.hash;
+  document.querySelectorAll('[data-view]').forEach(panel => { panel.hidden = '#' + panel.id !== view; });
+  links.forEach(item => {
+    if (item === link) item.setAttribute('aria-current','page');
+    else item.removeAttribute('aria-current');
+  });
+  element('current-page').textContent = link.lastChild.textContent.trim();
+  if (view === '#dashboard') renderDashboard();
+  const key = view.slice(1);
+  element('extended').hidden = !extendedViews[key];
+  if (extendedViews[key]) renderExtended(key);
+  closeMenu();
+}
+const extendedViews = {
+ detail:['结果详情','查看最近一次模拟识别结果，也可预览内置记录。'],
+ history:['历史记录','按模型查询本次演示会话中的记录。'],
+ batch:['批量识别','模拟压缩包识别任务、进度和 CSV 导出。'],
+ dataset:['数据集','Oxford Flowers-102 类别浏览原型 · 展示部分示例类别。'],
+ review:['反馈审核','查看用户纠错，在会话内模拟通过或驳回。'],
+ admin:['管理后台','查看模型版本和发布状态，演示灰度设置。']
+};
+let latestResult;
+let records=[{model:'Swin-T',label:'花菱草',preset:true}];
+let feedback=[{label:'花菱草',status:'待审核'}];
+let rollout=10;
+let batchTimer;
+const detailMock={image:'',model:'Swin-T',count:3,scores:models['Swin-T']};
+const panel=(title,body)=>'<section class="panel"><h2>'+title+'</h2>'+body+'</section>';
+function message(text){element('extended-status').textContent=text;}
+function renderExtended(key){
+ const [title,intro]=extendedViews[key];
+ element('extended-title').textContent=title;
+ element('extended-intro').textContent=intro;
+ message('当前为离线原型，操作结果仅保留在页面会话。');
+ const body=element('extended-body');
+ if(key==='detail'){
+  const result=latestResult||detailMock;
+  body.innerHTML='<div class="prototype-columns">'+panel('识别图像','<figure class="detail-image"><img id="detail-img" alt="识别图像"><b id="heat" hidden></b></figure><label class="pick"><span><input id="heat-toggle" type="checkbox"> 叠加热力图示意</span></label>')+
+  panel('候选结果 · 模拟','<p>'+result.model+'</p><ol>'+result.scores.slice(0,result.count).map((score,i)=>'<li>'+labels[i]+' · '+score+'%</li>').join('')+'</ol><form id="feedback-form"><label>纠正类别<select>'+labels.map(label=>'<option>'+label+'</option>').join('')+'</select></label><label>备注<textarea></textarea></label><button>提交模拟反馈</button></form>')+'</div>';
+  element('detail-img').src=result.image || getSample();
+  element('heat-toggle').onchange=e=>{element('heat').hidden=!e.target.checked;};
+  element('feedback-form').onsubmit=e=>{e.preventDefault();feedback.push({label:e.target.querySelector('select').value,note:e.target.querySelector('textarea').value,status:'待审核'});message('已提交演示反馈。');addNotice('纠错反馈已提交');};
+ }
+ if(key==='history'||key==='dataset'||key==='review'){
+  body.innerHTML=panel(title,key==='history'?'<label class="prototype-search">按模型筛选<select id="filter"><option value="">全部模型</option>'+Object.keys(models).map(model=>'<option>'+model+'</option>').join('')+'</select></label><div id="listing"></div>':key==='dataset'?'<label class="prototype-search">搜索类别<input id="filter" type="search"></label><div id="listing"></div>':'<div id="listing"></div>');
+  const listing=element('listing');
+  function list(){
+   listing.replaceChildren();
+   const filter=element('filter')?.value||'';
+   const values=key==='history'?records.filter(row=>!filter||row.model===filter):key==='dataset'?labels.filter(label=>label.includes(filter)):feedback;
+   if(!values.length){listing.textContent='没有匹配记录。';return;}
+   values.forEach(row=>{
+    const item=document.createElement('article');item.className='panel row-actions';
+    const text=document.createElement('span');
+    text.textContent=key==='history'?row.model+' · '+row.label+' · '+(row.preset?'内置记录':'本次识别'):key==='dataset'?row:row.label+' · '+row.status+(row.note?' · '+row.note:'');
+    item.append(text);
+    if(key==='history'){
+     const link=document.createElement('a');link.href='#detail';link.textContent='打开详情';
+     link.onclick=()=>{latestResult=row.result||detailMock;};item.append(link);
+    }
+    if(key==='review'&&row.status==='待审核') for(const status of ['通过','驳回']){
+     const button=document.createElement('button');button.textContent=status;button.onclick=()=>{row.status=status;list();addNotice('纠错审核结果 · '+status);};item.append(button);
+    }
+    listing.append(item);
+   });
+  }
+  if(element('filter')) element('filter').oninput=list;
+  list();
+ }
+ if(key==='batch'){
+  body.innerHTML=panel('新建批量任务','<form id="batch-form"><label>ZIP 压缩包<input id="archive" type="file" accept=".zip"></label><button id="batch-start">启动模拟任务</button></form><p><progress id="batch-progress" value="0" max="100"></progress> <span id="batch-label">等待提交</span></p><a id="batch-export" download="finelens-demo.csv" hidden>导出模拟 CSV</a>');
+  element('batch-form').onsubmit=e=>{
+   e.preventDefault();
+   const file=element('archive').files[0];
+   if(!file||!/\.zip$/i.test(file.name)){message('请选择 ZIP 文件。');return;}
+   const progress=element('batch-progress'),label=element('batch-label'),button=element('batch-start'),download=element('batch-export');
+   progress.value=0;button.disabled=true;download.hidden=true;
+   clearInterval(batchTimer);
+   batchTimer=setInterval(()=>{progress.value+=25;label.textContent='进度 '+progress.value+'%';if(progress.value===100){clearInterval(batchTimer);button.disabled=false;download.href='data:text/csv;charset=utf-8,'+encodeURIComponent('\ufeffimage,label\nsample.jpg,花菱草\n');download.hidden=false;addNotice('批量任务完成 · 示例 CSV 已生成');}},380);
+  };
+ }
+ if(key==='admin'){
+  body.innerHTML=panel('模型发布','<p>MobileNetV3-Large v1 · 当前版本</p><form id="release-form"><label>Swin-T v2 候选版本 · 灰度比例（%）<input type="number" min="0" max="100" value="'+rollout+'" required></label><button>应用模拟配置</button></form>');
+  element('release-form').onsubmit=e=>{e.preventDefault();rollout=Number(e.target.querySelector('input').value);message('已保存演示灰度比例 '+rollout+'%。');addNotice('灰度比例已设置为 '+rollout+'%');};
+ }
+}
+const cameraInput = document.createElement('input');
+cameraInput.type = 'file';
+cameraInput.accept = fileInput.accept;
+cameraInput.setAttribute('capture','environment');
+cameraInput.hidden = true;
+element('camera').after(cameraInput);
+cameraInput.onchange = () => {
+ if (cameraInput.files[0]) loadFile(cameraInput.files[0]);
+ cameraInput.value = '';
+};
+element('camera').onclick = () => cameraInput.click();
+
+const profiles = {admin:'管理员',user:'普通用户',expert:'领域专家'};
+let profile = '';
+let notices = [];
+let unread = 0;
+function renderNotices(){
+  const list = element('message-list');
+  list.replaceChildren();
+  for (const text of notices.length ? notices : ['暂无消息']) {
+    const item = document.createElement('li');
+    item.textContent = text;
+    list.append(item);
+  }
+  element('message-count').textContent = unread;
+  element('message-count').hidden = unread === 0;
+  element('mark-read').disabled = unread === 0;
+}
+function addNotice(text){
+  if (!profile) return;
+  notices = [text,...notices].slice(0,8);
+  unread = Math.min(unread + 1,8);
+  renderNotices();
+}
+function closeMenu(){
+  element('sidebar').removeAttribute('data-open');
+  element('menu-toggle').setAttribute('aria-expanded','false');
+}
+element('gate-flower').src = getSample();
+element('recognition-art').src = getSample();
+const today = new Date();
+element('today').textContent = new Intl.DateTimeFormat('zh-CN',{dateStyle:'long'}).format(today);
+element('today').dateTime = today.toISOString().slice(0,10);
+element('session-form').onsubmit = event => {
+  event.preventDefault();
+  profile = element('profile').value;
+  element('active-profile').textContent = profiles[profile];
+  document.querySelectorAll('[data-roles]').forEach(item => { item.hidden = !item.dataset.roles.split(' ').includes(profile); });
+  addNotice('已进入离线演示工作台');
+  location.hash = 'recognition';
+  showView();
+  element('recognition-heading').focus();
+};
+element('sign-out').onclick = () => {
+  profile = '';
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  for (const row of records) if (row.result?.image.startsWith('blob:')) URL.revokeObjectURL(row.result.image);
+  notices = [];
+  unread = 0;
+  latestResult = undefined;
+  records = [{model:'Swin-T',label:'花菱草',preset:true}];
+  feedback = [{label:'花菱草',status:'待审核'}];
+  rollout = 10;
+  selection++;
+  showError();
+  showImage('', '', '');
+  clearInterval(batchTimer);
+  selectedModels.clear();
+  ['ResNet-50','MobileNetV3-Large','Swin-T'].forEach(name => selectedModels.add(name));
+  renderCatalogSelection();
+  element('inbox').open = false;
+  renderNotices();
+  location.hash = '';
+  showView();
+  element('profile').focus();
+};
+element('menu-toggle').onclick = () => {
+  const open = element('sidebar').toggleAttribute('data-open');
+  element('menu-toggle').setAttribute('aria-expanded', String(open));
+};
+element('mark-read').onclick = () => { unread = 0; renderNotices(); };
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  if (element('inbox').open) {
+    element('inbox').open = false;
+    element('inbox').querySelector('summary').focus();
+  }
+  if (element('sidebar').hasAttribute('data-open')) {
+    closeMenu();
+    element('menu-toggle').focus();
+  }
+});
+window.addEventListener('hashchange', showView);
+renderCatalogSelection();
+renderNotices();
+showView();
+</script>
+</body>
+</html>
